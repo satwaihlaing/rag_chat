@@ -80,3 +80,24 @@ docker compose exec -T rag-chatbot python3 -c "import requests,os; print(os.gete
 
 - `.env` and local data are ignored by `.gitignore`.
 
+**Add knowledge (data/)**
+
+- Place your knowledge files in the `data/` directory in the project root. These files are the sources that will be indexed for retrieval.
+- Supported formats: plain text (`.txt`), HTML (`.html`), EPUB (`.epub`), and PDF (`.pdf`). If a file contains binary metadata or DRM (e.g., purchased eBooks with DRM), it may not be readable.
+- Recommended: keep each logical document as a single file (e.g., `policy.txt`, `manual.epub`, `notes.html`). The indexer will split large documents into chunks automatically.
+- After adding or changing files in `data/`, trigger a rebuild:
+
+```
+rm -rf faiss_index/*
+curl -s -X POST http://127.0.0.1:8000/reindex -H 'Content-Type: application/json' -d '{}'
+```
+
+- Monitor progress with:
+
+```
+curl -s http://127.0.0.1:8000/index-status | jq .
+docker compose logs --follow rag-chatbot
+```
+
+- Avoid placing secrets or PII in `data/` unless you want them indexed. If you accidentally add sensitive files, remove them and re-run the rebuild.
+
