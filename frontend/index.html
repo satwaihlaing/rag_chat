@@ -1,0 +1,865 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RAG Chatbot</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b1020;
+      --panel: rgba(17, 24, 39, 0.84);
+      --panel-2: rgba(30, 41, 59, 0.82);
+      --text: #e5eefb;
+      --muted: #9fb0c9;
+      --line: rgba(148, 163, 184, 0.22);
+      --accent: #67e8f9;
+      --accent-2: #a78bfa;
+      --good: #34d399;
+      --warn: #fbbf24;
+      --shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background:
+        radial-gradient(circle at top left, rgba(103, 232, 249, 0.14), transparent 28%),
+        radial-gradient(circle at top right, rgba(167, 139, 250, 0.16), transparent 24%),
+        linear-gradient(180deg, #08101d, var(--bg));
+    }
+
+    .wrap {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 32px 20px 40px;
+    }
+
+    .hero {
+      display: grid;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .eyebrow {
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--accent);
+      font-size: 0.76rem;
+      font-weight: 700;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(2rem, 5vw, 3.7rem);
+      line-height: 0.95;
+    }
+
+    .subtitle {
+      max-width: 720px;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1.6fr 0.9fr;
+      gap: 18px;
+      align-items: start;
+    }
+
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(18px);
+    }
+
+    .chat {
+      min-height: 680px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .chat-head {
+      padding: 18px 18px 14px;
+      border-bottom: 1px solid var(--line);
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: center;
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), transparent);
+    }
+
+    .status {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(15, 23, 42, 0.7);
+      color: var(--muted);
+      font-size: 0.9rem;
+      border: 1px solid var(--line);
+    }
+
+    .dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 999px;
+      background: var(--good);
+      box-shadow: 0 0 0 6px rgba(52, 211, 153, 0.12);
+    }
+
+    .status.busy .dot {
+      background: var(--warn);
+      animation: pulse 1s ease-in-out infinite;
+      box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.28);
+    }
+
+    .status.error .dot {
+      background: #fb7185;
+      box-shadow: 0 0 0 6px rgba(251, 113, 133, 0.12);
+    }
+
+    .messages {
+      flex: 1;
+      overflow: auto;
+      padding: 18px;
+      display: grid;
+      gap: 12px;
+      background:
+        linear-gradient(180deg, rgba(255,255,255,0.03), transparent 24%),
+        radial-gradient(circle at bottom, rgba(103, 232, 249, 0.08), transparent 32%);
+    }
+
+    .msg {
+      max-width: 86%;
+      padding: 14px 16px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      white-space: pre-wrap;
+      line-height: 1.55;
+      animation: rise 180ms ease-out;
+    }
+
+    .msg.user {
+      margin-left: auto;
+      background: linear-gradient(135deg, rgba(103, 232, 249, 0.18), rgba(167, 139, 250, 0.18));
+    }
+
+    .msg.assistant {
+      background: rgba(15, 23, 42, 0.78);
+    }
+
+    .msg .meta {
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .pill {
+      display: inline-flex;
+      padding: 4px 10px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: rgba(255,255,255,0.03);
+    }
+
+    .composer {
+      border-top: 1px solid var(--line);
+      padding: 16px;
+      background: rgba(2, 6, 23, 0.24);
+    }
+
+    .composer form {
+      display: grid;
+      gap: 12px;
+    }
+
+    textarea {
+      width: 100%;
+      resize: vertical;
+      min-height: 110px;
+      max-height: 240px;
+      padding: 14px 15px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      background: rgba(15, 23, 42, 0.9);
+      color: var(--text);
+      font: inherit;
+      outline: none;
+    }
+
+    textarea:focus {
+      border-color: rgba(103, 232, 249, 0.55);
+      box-shadow: 0 0 0 4px rgba(103, 232, 249, 0.12);
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .left-actions, .right-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+    }
+
+    button {
+      border: 0;
+      border-radius: 14px;
+      padding: 12px 16px;
+      font: inherit;
+      font-weight: 700;
+      color: #07111f;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--accent), #d8f3ff);
+      box-shadow: 0 12px 24px rgba(103, 232, 249, 0.15);
+      transition: transform 120ms ease, opacity 120ms ease;
+    }
+
+    button.secondary {
+      color: var(--text);
+      background: rgba(30, 41, 59, 0.92);
+      border: 1px solid var(--line);
+      box-shadow: none;
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    button:hover:not(:disabled) {
+      transform: translateY(-1px);
+    }
+
+    .side {
+      display: grid;
+      gap: 18px;
+    }
+
+    .panel {
+      padding: 18px;
+    }
+
+    .panel h2 {
+      margin: 0 0 10px;
+      font-size: 1rem;
+    }
+
+    .panel p, .panel li {
+      color: var(--muted);
+      line-height: 1.6;
+    }
+
+    .source-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    .source-item {
+      padding: 12px 14px;
+      border-radius: 14px;
+      background: var(--panel-2);
+      border: 1px solid var(--line);
+      color: var(--text);
+      word-break: break-word;
+    }
+
+    .small {
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .hint {
+      color: var(--warn);
+      font-size: 0.9rem;
+    }
+
+    @keyframes rise {
+      from {
+        opacity: 0;
+        transform: translateY(8px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    @keyframes pulse {
+      0% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(251, 191, 36, 0.25);
+      }
+      70% {
+        transform: scale(1.08);
+        box-shadow: 0 0 0 10px rgba(251, 191, 36, 0);
+      }
+      100% {
+        transform: scale(1);
+        box-shadow: 0 0 0 0 rgba(251, 191, 36, 0);
+      }
+    }
+
+    @media (max-width: 920px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+
+      .chat {
+        min-height: 620px;
+      }
+
+      .msg {
+        max-width: 94%;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <section class="hero">
+      <div class="eyebrow">Local files first, web second</div>
+      <h1>RAG Chatbot</h1>
+      <p class="subtitle">
+        Ask a question and the app will search your files in <code>data/</code> first.
+        If it cannot find a useful answer there, it will fetch and extract context from the web, then answer from that context.
+      </p>
+    </section>
+
+    <div class="grid">
+      <section class="card chat">
+        <div class="chat-head">
+          <div>
+            <strong>Conversation</strong>
+            <div class="small">Uses <code>/chat</code> and can rebuild the index with <code>/reindex</code>.</div>
+          </div>
+          <div class="status"><span class="dot"></span><span id="statusText">Ready</span></div>
+        </div>
+
+        <div class="messages" id="messages">
+          <div class="msg assistant">
+            Ask something about the files in your data folder. If the answer is not there, I will search the web and extract context from the result pages.
+            <div class="meta">
+              <span class="pill">Local RAG</span>
+              <span class="pill">Web fallback</span>
+              <span class="pill">PDF, DOCX, XLSX</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="composer">
+          <form id="chatForm">
+            <textarea id="question" placeholder="Type your question here..."></textarea>
+            <div class="actions">
+              <div class="left-actions">
+                <button id="askBtn" type="submit">Ask</button>
+                <button id="clearBtn" class="secondary" type="button">Clear</button>
+              </div>
+              <div class="right-actions">
+                <button id="reindexBtn" class="secondary" type="button">Reindex files</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <aside class="side">
+        <section class="card panel">
+          <h2>Upload Knowledge</h2>
+          <p class="small">You can manually place files in <code>data/</code> or upload them here to add them immediately.</p>
+          <div style="display:grid; gap:10px;">
+            <input id="fileInput" type="file" multiple accept=".txt,.pdf,.docx,.xlsx,.epub" />
+            <button id="uploadBtn" class="secondary" type="button">Upload and index</button>
+            <p class="small" id="uploadStatus">No files selected.</p>
+          </div>
+        </section>
+
+        <section class="card panel">
+          <h2>Answer Source</h2>
+          <p id="sourceType">No answer yet.</p>
+          <p class="hint" id="emptyHint">If your answer feels stale, click <strong>Reindex files</strong> after placing or updating documents in <code>data/</code>.</p>
+        </section>
+
+        <section class="card panel">
+          <h2>Sources</h2>
+          <div class="source-list" id="sources">
+            <div class="source-item small">Sources will appear here after you ask a question.</div>
+          </div>
+        </section>
+
+        <section class="card panel">
+          <h2>How it works</h2>
+          <ul>
+            <li>Reads text from <code>data/*.txt</code>, <code>.pdf</code>, <code>.docx</code>, <code>.xlsx</code>, and <code>.epub</code>.</li>
+            <li>Searches the FAISS index first.</li>
+            <li>Falls back to web pages if local files do not match.</li>
+            <li>Uses the OpenAI model when <code>OPENAI_API_KEY</code> is set.</li>
+          </ul>
+        </section>
+      </aside>
+    </div>
+  </div>
+
+  <script>
+    const messages = document.getElementById('messages');
+    const chatForm = document.getElementById('chatForm');
+    const question = document.getElementById('question');
+    const askBtn = document.getElementById('askBtn');
+    const clearBtn = document.getElementById('clearBtn');
+    const reindexBtn = document.getElementById('reindexBtn');
+    const uploadBtn = document.getElementById('uploadBtn');
+    const fileInput = document.getElementById('fileInput');
+    const uploadStatus = document.getElementById('uploadStatus');
+    const statusText = document.getElementById('statusText');
+    const statusBadge = document.querySelector('.status');
+    const sourceType = document.getElementById('sourceType');
+    const sources = document.getElementById('sources');
+    const chatHistory = [];
+    const MAX_CHAT_HISTORY = 20;
+    let conversationSummary = '';
+    let statusTimer = null;
+    let reindexPoll = null;
+
+    function clearReindexPoll() {
+      if (reindexPoll) {
+        window.clearInterval(reindexPoll);
+        reindexPoll = null;
+      }
+    }
+
+    async function pollIndexStatus() {
+      clearReindexPoll();
+
+      async function checkStatus() {
+        try {
+          const response = await fetch('/index-status');
+          const data = await readResponseBody(response);
+          if (!response.ok) {
+            throw new Error(data.detail || response.statusText);
+          }
+
+          if (data.build_status === 'running') {
+            const latestStep = data.build_steps && data.build_steps.length ? data.build_steps[data.build_steps.length - 1] : 'Reindex in progress...';
+            setStatus(latestStep, 'busy');
+            return;
+          }
+
+          if (data.build_status === 'error') {
+            appendMessage('assistant', `Index rebuild failed: ${data.build_error || 'Unknown error'}`);
+            setStatus('Error', 'error');
+          } else {
+            appendMessage('assistant', `Index rebuild completed. Documents loaded: ${data.build_indexed_documents || 0}.`);
+            setStatus('Index ready');
+          }
+
+          clearReindexPoll();
+          askBtn.disabled = false;
+          reindexBtn.disabled = false;
+        } catch (error) {
+          clearReindexPoll();
+          appendMessage('assistant', `Index status polling failed: ${error.message}`);
+          setStatus('Error', 'error');
+          askBtn.disabled = false;
+          reindexBtn.disabled = false;
+        }
+      }
+
+      await checkStatus();
+      reindexPoll = window.setInterval(checkStatus, 2500);
+    }
+
+    function pushHistory(role, content) {
+      const text = (content || '').trim();
+      if (!text) {
+        return;
+      }
+      chatHistory.push({ role, content: text });
+      if (chatHistory.length > MAX_CHAT_HISTORY) {
+        chatHistory.splice(0, chatHistory.length - MAX_CHAT_HISTORY);
+      }
+    }
+
+    async function refreshConversationSummary() {
+      if (chatHistory.length <= 8) {
+        return;
+      }
+
+      const olderTurns = chatHistory.slice(0, Math.max(0, chatHistory.length - 6));
+      const recentTurns = chatHistory.slice(-6);
+      if (!olderTurns.length) {
+        return;
+      }
+
+      try {
+        const response = await fetch('/summarize-history', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ history: olderTurns })
+        });
+
+        const data = await readResponseBody(response);
+        if (response.ok && data.summary) {
+          conversationSummary = data.summary;
+          chatHistory.length = 0;
+          recentTurns.forEach(turn => chatHistory.push(turn));
+        }
+      } catch (error) {
+        console.warn('Failed to summarize history', error);
+      }
+    }
+
+    function clearStatusTimer() {
+      if (statusTimer) {
+        window.clearInterval(statusTimer);
+        statusTimer = null;
+      }
+    }
+
+    function applyStatus(text, mode = 'ready') {
+      statusText.textContent = text;
+      statusBadge.classList.remove('busy', 'error');
+      if (mode === 'busy') {
+        statusBadge.classList.add('busy');
+      } else if (mode === 'error') {
+        statusBadge.classList.add('error');
+      }
+    }
+
+    function setStatus(text, mode = 'ready') {
+      clearStatusTimer();
+      applyStatus(text, mode);
+    }
+
+    function startStatusSequence(phases, mode = 'busy', intervalMs = 1200) {
+      clearStatusTimer();
+      const items = (phases || []).filter(Boolean);
+      if (!items.length) {
+        return;
+      }
+
+      let index = 0;
+      applyStatus(items[index], mode);
+      if (items.length === 1) {
+        return;
+      }
+
+      statusTimer = window.setInterval(() => {
+        index = Math.min(index + 1, items.length - 1);
+        applyStatus(items[index], mode);
+        if (index === items.length - 1) {
+          clearStatusTimer();
+        }
+      }, intervalMs);
+    }
+
+    function appendMessage(role, content, meta = []) {
+      const node = document.createElement('div');
+      node.className = `msg ${role}`;
+      node.textContent = content;
+
+      if (meta.length) {
+        const metaBox = document.createElement('div');
+        metaBox.className = 'meta';
+        meta.forEach(item => {
+          const pill = document.createElement('span');
+          pill.className = 'pill';
+          pill.textContent = item;
+          metaBox.appendChild(pill);
+        });
+        node.appendChild(metaBox);
+      }
+
+      messages.appendChild(node);
+      messages.scrollTop = messages.scrollHeight;
+      return node;
+    }
+
+    function appendStepsMessage(title, steps, meta = []) {
+      const node = document.createElement('div');
+      node.className = 'msg assistant';
+
+      const heading = document.createElement('div');
+      heading.textContent = title;
+      node.appendChild(heading);
+
+      if (steps && steps.length) {
+        const list = document.createElement('div');
+        list.className = 'meta';
+        list.style.display = 'grid';
+        list.style.gap = '6px';
+        list.style.marginTop = '10px';
+        steps.forEach(step => {
+          const item = document.createElement('span');
+          item.className = 'pill';
+          item.textContent = step;
+          list.appendChild(item);
+        });
+        node.appendChild(list);
+      }
+
+      if (meta.length) {
+        const metaBox = document.createElement('div');
+        metaBox.className = 'meta';
+        meta.forEach(item => {
+          const pill = document.createElement('span');
+          pill.className = 'pill';
+          pill.textContent = item;
+          metaBox.appendChild(pill);
+        });
+        node.appendChild(metaBox);
+      }
+
+      messages.appendChild(node);
+      messages.scrollTop = messages.scrollHeight;
+      return node;
+    }
+
+    function renderSources(list) {
+      sources.innerHTML = '';
+      if (!list || !list.length) {
+        const empty = document.createElement('div');
+        empty.className = 'source-item small';
+        empty.textContent = 'No sources returned.';
+        sources.appendChild(empty);
+        return;
+      }
+
+      list.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'source-item';
+        row.textContent = item;
+        sources.appendChild(row);
+      });
+    }
+
+    async function readResponseBody(response) {
+      const text = await response.text();
+      const contentType = response.headers.get('content-type') || '';
+      if (contentType.includes('application/json')) {
+        try {
+          return text ? JSON.parse(text) : {};
+        } catch (error) {
+          return { detail: text || response.statusText };
+        }
+      }
+
+      try {
+        return text ? JSON.parse(text) : {};
+      } catch (error) {
+        return { detail: text || response.statusText };
+      }
+    }
+
+    function selectedFileNames() {
+      return Array.from(fileInput.files || []).map(file => file.name);
+    }
+
+    function refreshUploadStatus() {
+      const names = selectedFileNames();
+      uploadStatus.textContent = names.length
+        ? `${names.length} file(s) selected: ${names.join(', ')}`
+        : 'No files selected.';
+    }
+
+    fileInput.addEventListener('change', refreshUploadStatus);
+
+    async function askQuestion(query) {
+      startStatusSequence([
+        'Searching local files...',
+        'Checking conversation context...',
+        'Writing answer...'
+      ], 'busy', 1100);
+      askBtn.disabled = true;
+      reindexBtn.disabled = true;
+
+      const pending = appendMessage('assistant', 'Working on it...', ['processing']);
+
+      try {
+        await refreshConversationSummary();
+        const payloadHistory = chatHistory.slice(-8);
+        const response = await fetch('/chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query, top_k: 3, history: payloadHistory, summary: conversationSummary })
+        });
+
+        const data = await readResponseBody(response);
+        pending.remove();
+
+        if (!response.ok) {
+          appendMessage('assistant', data.detail || 'Something went wrong.');
+          setStatus('Error', 'error');
+          return;
+        }
+
+        appendMessage('assistant', data.answer, [
+          data.source_type === 'local' ? 'local files' : data.source_type === 'web' ? 'web fallback' : 'no match'
+        ]);
+        pushHistory('assistant', data.answer);
+        sourceType.textContent = data.source_type === 'local'
+          ? 'Answered from local files.'
+          : data.source_type === 'web'
+            ? 'Answered from web results.'
+            : 'No matching context found.';
+        renderSources(data.sources || []);
+        setStatus(
+          data.source_type === 'local'
+            ? 'Answered from local files'
+            : data.source_type === 'web'
+              ? 'Answered from web results'
+              : 'No matching context found'
+        );
+      } catch (error) {
+        pending.remove();
+        appendMessage('assistant', `Request failed: ${error.message}`);
+        setStatus('Error', 'error');
+      } finally {
+        askBtn.disabled = false;
+        reindexBtn.disabled = false;
+      }
+    }
+
+    chatForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const query = question.value.trim();
+      if (!query) {
+        return;
+      }
+
+      appendMessage('user', query);
+      pushHistory('user', query);
+      question.value = '';
+      await askQuestion(query);
+    });
+
+    clearBtn.addEventListener('click', () => {
+      messages.innerHTML = '';
+      renderSources([]);
+      sourceType.textContent = 'No answer yet.';
+      setStatus('Ready');
+      chatHistory.length = 0;
+      conversationSummary = '';
+      appendMessage('assistant', 'Conversation cleared. Ask a new question when you are ready.');
+    });
+
+    uploadBtn.addEventListener('click', async () => {
+      const files = fileInput.files;
+      if (!files || !files.length) {
+        uploadStatus.textContent = 'Choose at least one file first.';
+        return;
+      }
+
+      startStatusSequence([
+        'Saving uploaded files...',
+        'Scanning documents...',
+        'Extracting text...',
+        'Creating embeddings...',
+        'Saving index...'
+      ], 'busy', 1100);
+      uploadBtn.disabled = true;
+      askBtn.disabled = true;
+      reindexBtn.disabled = true;
+
+      const payload = new FormData();
+      Array.from(files).forEach(file => payload.append('files', file));
+
+      try {
+        const response = await fetch('/upload', {
+          method: 'POST',
+          body: payload
+        });
+
+        const data = await readResponseBody(response);
+        if (!response.ok) {
+          if (response.status === 404) {
+            throw new Error('Upload endpoint not found. Restart the backend so it loads the latest code.');
+          }
+          throw new Error(data.detail || 'Upload failed');
+        }
+
+        appendMessage('assistant', `Uploaded and indexed ${data.saved_files.length} file(s): ${data.saved_files.join(', ')}`, ['upload']);
+        if (data.skipped_reindex) {
+          appendMessage('assistant', 'Index was already up to date, so no rebuild was needed.', ['cached']);
+        }
+        if (data.steps && data.steps.length) {
+          appendStepsMessage('Upload/index progress', data.steps, ['done']);
+        }
+        uploadStatus.textContent = `Uploaded ${data.saved_files.length} file(s).`;
+        fileInput.value = '';
+        sourceType.textContent = 'Files uploaded and indexed.';
+        setStatus(
+          data.steps && data.steps.length
+            ? data.steps[data.steps.length - 1]
+            : `Uploaded ${data.saved_files.length} file(s)`
+        );
+      } catch (error) {
+        appendMessage('assistant', `Upload failed: ${error.message}`);
+        uploadStatus.textContent = `Upload failed: ${error.message}`;
+        setStatus('Error', 'error');
+      } finally {
+        uploadBtn.disabled = false;
+        askBtn.disabled = false;
+        reindexBtn.disabled = false;
+      }
+    });
+
+    reindexBtn.addEventListener('click', async () => {
+      startStatusSequence([
+        'Scanning data files...',
+        'Extracting documents...',
+        'Chunking text...',
+        'Creating embeddings...',
+        'Saving index...'
+      ], 'busy', 1100);
+      reindexBtn.disabled = true;
+      askBtn.disabled = true;
+
+      try {
+        const response = await fetch('/reindex', { method: 'POST' });
+        const data = await readResponseBody(response);
+        if (!response.ok) {
+          if (response.status === 404) {
+            throw new Error('Reindex endpoint not found. Restart the backend so it loads the latest code.');
+          }
+          throw new Error(data.detail || 'Reindex failed');
+        }
+
+        appendMessage('assistant', 'Index rebuild started in the background. This can take a few minutes.', ['reindex']);
+        if (data.steps && data.steps.length) {
+          appendStepsMessage('Reindex progress', data.steps, ['started']);
+        }
+
+        await pollIndexStatus();
+      } catch (error) {
+        appendMessage('assistant', `Reindex failed: ${error.message}`);
+        setStatus('Error', 'error');
+        reindexBtn.disabled = false;
+        askBtn.disabled = false;
+      }
+    });
+  </script>
+</body>
+</html>

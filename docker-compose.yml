@@ -1,0 +1,28 @@
+services:
+  rag-chatbot:
+    image: test-rag-chatbot:latest
+    build: .
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    environment:
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      MODEL_NAME: ${MODEL_NAME}
+      LLM_PROVIDER: ${LLM_PROVIDER}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./app:/app/app
+      - ./frontend:/app/frontend
+      - ./data:/app/data
+      - ./AI_RULES.md:/app/AI_RULES.md:ro
+      - rag_index:/app/faiss_index
+    restart: unless-stopped
+
+volumes:
+  rag_index:
